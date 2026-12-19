@@ -2,6 +2,7 @@
 tests/
 AGENTS.md
 CLAUDE.md
+README.md
 package.json
 *.png
 .git/
