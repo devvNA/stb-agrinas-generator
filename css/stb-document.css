@@ -1,0 +1,269 @@
+/* =====================================================================
+   OFFICIAL STB DOCUMENT STYLES (LIVE PREVIEW & A4 PRINT)
+   Pure embedded-safe CSS — zero Tailwind dependency for offline print fidelity
+   ===================================================================== */
+.stb-document {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #000000;
+  background: #FFFFFF;
+  border: 1.5px solid #000000;
+  width: 100%;
+  box-sizing: border-box;
+  line-height: 1.3;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.stb-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 68px;
+  padding: 8px 16px;
+  border-bottom: 1.5px solid #000000;
+  box-sizing: border-box;
+}
+
+.stb-logo-cell {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  max-width: 145px;
+  box-sizing: border-box;
+}
+
+.stb-logo-img {
+  height: 50px;
+  width: auto;
+  max-width: 145px;
+  object-fit: contain;
+  display: block;
+}
+
+.stb-title-cell {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 150px;
+  box-sizing: border-box;
+}
+
+.stb-title-text {
+  font-size: 16.5pt;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+  color: #000000;
+}
+
+.stb-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 10px 12px 12px 12px;
+  font-size: 9pt;
+  line-height: 1.35;
+}
+
+.stb-meta-left {
+  width: 54%;
+  min-width: 0;
+}
+
+.stb-meta-right {
+  width: 46%;
+  min-width: 0;
+  padding-top: 15px;
+}
+
+.stb-meta-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.stb-meta-table td {
+  padding: 1.5px 2px;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.stb-meta-label {
+  white-space: nowrap;
+  width: 104px;
+}
+
+.stb-meta-label-right {
+  white-space: nowrap;
+  width: 96px;
+}
+
+.stb-meta-colon {
+  width: 12px;
+  text-align: center;
+}
+
+.stb-meta-bold {
+  font-weight: 700;
+}
+
+.stb-meta-address {
+  font-size: 8.5pt;
+  line-height: 1.3;
+}
+
+.stb-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 8.5pt;
+  line-height: 1.3;
+}
+
+.stb-items-table th,
+.stb-items-table td {
+  border: 1px solid #000000;
+  padding: 4px 5px;
+  vertical-align: middle;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  color: #000000;
+}
+
+.stb-items-table th:first-child,
+.stb-items-table td:first-child {
+  border-left: none;
+}
+
+.stb-items-table th:last-child,
+.stb-items-table td:last-child {
+  border-right: none;
+}
+
+.stb-items-table thead th {
+  background-color: #E5E7EB !important;
+  font-weight: 700;
+  text-align: center;
+  border-top: 1.5px solid #000000;
+  border-bottom: 1.5px solid #000000;
+  padding: 5px 3px;
+  white-space: nowrap;
+}
+
+.stb-items-table tbody tr {
+  height: 23px;
+}
+
+.stb-items-table tbody tr:last-child td {
+  border-bottom: 1.5px solid #000000;
+}
+
+.stb-col-name {
+  text-align: left;
+  text-transform: uppercase;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+
+.stb-col-center {
+  text-align: center;
+}
+
+.stb-col-upper {
+  text-transform: uppercase;
+}
+
+.stb-signature {
+  display: flex;
+  justify-content: space-between;
+  padding: 20px 36px 24px 36px;
+  font-size: 9pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.stb-sign-box {
+  width: 40%;
+  text-align: center;
+}
+
+.stb-sign-space {
+  height: 76px;
+}
+
+.stb-sign-name {
+  font-weight: 700;
+  min-height: 18px;
+}
+
+.stb-sign-line {
+  display: inline-block;
+  width: 155px;
+  border-bottom: 1px solid #000000;
+  vertical-align: baseline;
+}
+
+/* =====================================================================
+   PRINT MEDIA QUERIES (PRECISION A4 OUTPUT)
+   ===================================================================== */
+#print-container {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Guarantee NO app shell, modal, or toast ever prints onto the official A4 document */
+  body > :not(#print-container),
+  #app-shell,
+  .no-print {
+    display: none !important;
+  }
+
+  #print-container {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .stb-document {
+    width: 100% !important;
+    border: 1.5px solid #000000 !important;
+    box-shadow: none !important;
+  }
+
+  .stb-items-table th,
+  .stb-items-table td {
+    border-color: #000000 !important;
+  }
+
+  .stb-items-table thead {
+    display: table-header-group;
+  }
+
+  .stb-items-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .stb-signature {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

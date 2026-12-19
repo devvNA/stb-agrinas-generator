@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STB Generator — Surat Terima Barang</title>
+
+  <!-- Tailwind CSS Play CDN + Custom Theme Scale -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="js/config/tailwindConfig.js"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Separated Stylesheets -->
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/stb-document.css" />
+
+  <!-- Dynamic @page orientation style (managed by PrintOrientationManager) -->
+  <style id="dynamic-page-style">
+    @page {
+      size: A4 portrait;
+      margin: 10mm;
+    }
+  </style>
+</head>
+<body
+  x-data
+  @keydown.escape.window="$store.ui.closeTopModal()"
+  class="min-h-screen flex flex-col bg-stone-50 text-stone-950 antialiased"
+>
+
+  <!-- DEDICATED PRINT CONTAINER (ONLY VISIBLE DURING PRINT) -->
+  <div id="print-container"></div>
+
+  <!-- MAIN APPLICATION SHELL (HIDDEN ON PRINT) -->
+  <div id="app-shell" class="min-h-screen flex flex-col">
+
+    <!-- COMPACT TOP NAVIGATION BAR (LINEAR / SWISS OPERATIONAL CHROME) -->
+    <header class="bg-white/95 backdrop-blur-sm border-b border-stone-950/10 sticky top-0 z-30">
+      <div class="max-w-[1640px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between sm:h-14 gap-1 sm:gap-4">
+        <div class="flex items-center justify-between pt-2.5 sm:pt-0">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-brand-700 shrink-0" aria-hidden="true"></span>
+            <h1 class="text-sm font-semibold tracking-tight text-stone-950">STB Generator</h1>
+            <span class="hidden md:inline text-stone-300" aria-hidden="true">/</span>
+            <span class="hidden md:inline text-xs text-stone-500">Surat Terima Barang</span>
+          </div>
+          <span class="sm:hidden text-[11px] font-medium text-stone-500">Offline siap</span>
+        </div>
+
+        <!-- Text-only Underline Navigation Tabs -->
+        <nav class="flex items-center gap-5 overflow-x-auto -mb-px" aria-label="Navigasi Utama">
+          <button
+            type="button"
+            id="nav-buat"
+            @click="$store.ui.switchTab('buat')"
+            :aria-current="$store.ui.activeTab === 'buat' ? 'page' : 'false'"
+            :class="$store.ui.activeTab === 'buat' ? 'border-stone-950 text-stone-950' : 'border-transparent text-stone-500 hover:text-stone-800'"
+            class="cursor-pointer py-2.5 sm:py-4 border-b-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-brand-700"
+          >
+            Buat STB
+          </button>
+
+          <button
+            type="button"
+            id="nav-riwayat"
+            @click="$store.ui.switchTab('riwayat')"
+            :aria-current="$store.ui.activeTab === 'riwayat' ? 'page' : 'false'"
+            :class="$store.ui.activeTab === 'riwayat' ? 'border-stone-950 text-stone-950' : 'border-transparent text-stone-500 hover:text-stone-800'"
+            class="cursor-pointer py-2.5 sm:py-4 border-b-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-brand-700"
+          >
+            <span>Riwayat</span>
+            <span id="badge-riwayat" x-text="$store.app.historyCount" class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 text-[11px] leading-none tabular-nums">0</span>
+          </button>
+
+          <button
+            type="button"
+            id="nav-master"
+            @click="$store.ui.switchTab('master')"
+            :aria-current="$store.ui.activeTab === 'master' ? 'page' : 'false'"
+            :class="$store.ui.activeTab === 'master' ? 'border-stone-950 text-stone-950' : 'border-transparent text-stone-500 hover:text-stone-800'"
+            class="cursor-pointer py-2.5 sm:py-4 border-b-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-brand-700"
+          >
+            Master Data
+          </button>
+
+          <button
+            type="button"
+            id="nav-pengaturan"
+            @click="$store.ui.switchTab('pengaturan')"
+            :aria-current="$store.ui.activeTab === 'pengaturan' ? 'page' : 'false'"
+            :class="$store.ui.activeTab === 'pengaturan' ? 'border-stone-950 text-stone-950' : 'border-transparent text-stone-500 hover:text-stone-800'"
+            class="cursor-pointer py-2.5 sm:py-4 border-b-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-brand-700"
+          >
+            Pengaturan
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex flex-col">
+
+      <!-- =================================================================
+           TAB 1: BUAT STB (ALPINE EDITOR + DRAFTING DESK PREVIEW)
+           ================================================================= -->
+      <section id="tab-buat" x-show="$store.ui.activeTab === 'buat'" class="flex-1 flex flex-col">
+        <!-- Mobile Segmented Switcher -->
+        <div class="lg:hidden px-4 pt-3 pb-2 bg-stone-50 border-b border-stone-950/10">
+          <div class="flex items-center gap-1 p-1 rounded-lg bg-stone-200/70" role="group" aria-label="Tampilan seluler">
+            <button
+              type="button"
+              id="mob-btn-editor"
+              @click="$store.ui.setMobileView('editor')"
+              :aria-pressed="$store.ui.mobileView === 'editor'"
+              :class="$store.ui.mobileView === 'editor' ? 'bg-white text-stone-950 shadow-sm ring-1 ring-stone-950/10' : 'text-stone-600 hover:text-stone-950'"
+              class="cursor-pointer flex-1 py-1.5 rounded-md text-xs font-medium transition-colors"
+            >
+              Edit Form
+            </button>
+            <button
+              type="button"
+              id="mob-btn-preview"
+              @click="$store.ui.setMobileView('preview')"
+              :aria-pressed="$store.ui.mobileView === 'preview'"
+              :class="$store.ui.mobileView === 'preview' ? 'bg-white text-stone-950 shadow-sm ring-1 ring-stone-950/10' : 'text-stone-600 hover:text-stone-950'"
+              class="cursor-pointer flex-1 py-1.5 rounded-md text-xs font-medium transition-colors"
+            >
+              Preview STB
+            </button>
+          </div>
+        </div>
+
+        <!-- Split-Pane Operational Workspace -->
+        <div class="flex-1 max-w-[1640px] w-full mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(440px,47%)]">
+
+          <!-- LEFT PANE: FORM WORKSPACE -->
+          <div
+            id="editor-panel"
+            x-data="stbEditor"
+            :class="$store.ui.mobileView !== 'editor' && 'max-lg:hidden'"
+            class="bg-white lg:border-r lg:border-stone-950/10 flex flex-col"
+          >
+            <!-- Workspace Action Bar (Single Primary CTA: Cetak / Simpan PDF) -->
+            <div class="px-4 sm:px-6 py-3 border-b border-stone-950/10 flex flex-wrap items-center justify-between gap-2 bg-white">
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btn-print-stb" @click="requestPrint()" class="cursor-pointer inline-flex items-center gap-1.5 py-2 pr-3 pl-2.5 rounded-md bg-brand-700 hover:bg-brand-800 text-white text-xs sm:text-sm font-medium ring-1 ring-brand-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+                  <svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z"/></svg>
+                  <span>Cetak / Simpan PDF</span>
+                </button>
+                <button type="button" id="btn-save-stb" @click="saveCurrentSTB()" class="cursor-pointer inline-flex items-center gap-1.5 py-2 pr-3 pl-2.5 rounded-md bg-white hover:bg-stone-50 text-stone-900 text-xs sm:text-sm font-medium ring-1 ring-inset ring-stone-950/15 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+                  <svg class="w-4 h-4 shrink-0 text-stone-500" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"/></svg>
+                  <span>Simpan ke Riwayat</span>
+                </button>
+              </div>
+              <button type="button" id="btn-reset-stb" @click="requestReset()" class="cursor-pointer inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-md text-stone-600 hover:text-stone-950 hover:bg-stone-100 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">
+                <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                <span>STB Baru</span>
+              </button>
+            </div>
+
+            <!-- Inline Reactive Validation Status Strip (100% declarative x-text) -->
+            <div id="validation-banner" aria-live="polite">
+              <div
+                x-show="$store.app.validation.errors.length === 0 && $store.app.validation.warnings.length === 0"
+                x-cloak
+                class="px-4 py-2.5 bg-brand-50/70 border-b border-brand-200/80 text-xs text-brand-900 flex items-center gap-2"
+              >
+                <svg class="w-4 h-4 text-brand-700 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span><strong class="font-semibold">Siap cetak.</strong> Data wajib dan rincian barang sesuai standar STB Benar.</span>
+              </div>
+
+              <div
+                x-show="$store.app.validation.errors.length > 0"
+                x-cloak
+                class="px-4 py-2.5 bg-red-50/80 border-b border-red-200/80 text-xs text-red-900 space-y-1"
+              >
+                <div class="font-semibold flex items-center gap-1.5">
+                  <svg class="w-4 h-4 text-red-600 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+                  <span>Perlu dilengkapi (<span class="tabular-nums" x-text="$store.app.validation.errors.length"></span>)</span>
+                </div>
+                <ul class="list-disc pl-5 space-y-0.5 text-red-800">
+                  <template x-for="(err, idx) in $store.app.validation.errors" :key="idx">
+                    <li x-text="err"></li>
+                  </template>
+                </ul>
+                <div x-show="$store.app.validation.warnings.length > 0" class="pt-1 text-amber-900">
+                  + <span class="tabular-nums" x-text="$store.app.validation.warnings.length"></span> baris belum memiliki Exp Date.
+                </div>
+              </div>
+
+              <div
+                x-show="$store.app.validation.errors.length === 0 && $store.app.validation.warnings.length > 0"
+                x-cloak
+                class="px-4 py-2.5 bg-amber-50/80 border-b border-amber-200/80 text-xs text-amber-950 space-y-1"
+              >
+                <div class="font-semibold">
+                  Catatan (<span class="tabular-nums" x-text="$store.app.validation.warnings.length"></span> peringatan)
+                </div>
+                <ul class="list-disc pl-5 space-y-0.5 text-amber-900">
+                  <template x-for="(warn, idx) in $store.app.validation.warnings.slice(0, 3)" :key="idx">
+                    <li x-text="warn"></li>
+                  </template>
+                  <li x-show="$store.app.validation.warnings.length > 3">
+                    ...dan <span class="tabular-nums" x-text="$store.app.validation.warnings.length - 3"></span> baris lainnya.
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Section 1: Informasi Dokumen & Pengirim -->
+            <div class="px-4 sm:px-6 py-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-semibold text-stone-950 tracking-tight">Informasi Dokumen &amp; Pengirim</h2>
+                <span
+                  id="editing-badge"
+                  x-show="Boolean($store.app.currentSTB.id)"
+                  x-cloak
+                  class="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-600/20"
+                >Mode edit riwayat</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label for="inp-no-do" class="block text-xs font-medium text-stone-700 mb-1">No DO <span class="text-red-600">*</span></label>
+                  <input type="text" id="inp-no-do" name="noDO" x-model.trim="$store.app.currentSTB.noDO" placeholder="365743-RPS" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base font-medium text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow tabular-nums" />
+                </div>
+                <div>
+                  <label for="inp-no-po" class="block text-xs font-medium text-stone-700 mb-1">No PO <span class="text-red-600">*</span></label>
+                  <input type="text" id="inp-no-po" name="noPO" x-model.trim="$store.app.currentSTB.noPO" placeholder="R43232" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow tabular-nums" />
+                </div>
+                <div>
+                  <label for="inp-tanggal" class="block text-xs font-medium text-stone-700 mb-1">Tanggal terima</label>
+                  <input type="date" id="inp-tanggal" name="tanggal" x-model="$store.app.currentSTB.tanggal" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow tabular-nums" />
+                </div>
+                <div>
+                  <label for="inp-jam" class="block text-xs font-medium text-stone-700 mb-1">Jam terima</label>
+                  <input type="time" id="inp-jam" name="jam" x-model="$store.app.currentSTB.jam" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow tabular-nums" />
+                </div>
+              </div>
+
+              <div class="space-y-3.5 pt-0.5">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <label for="inp-pengirim" class="block text-xs font-medium text-stone-700">Pengirim barang (Supplier) <span class="text-red-600">*</span></label>
+                    <button type="button" id="btn-quick-save-supplier" @click="quickSaveSupplier()" class="cursor-pointer text-xs font-medium text-brand-700 hover:text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 rounded">+ Simpan ke Master Supplier</button>
+                  </div>
+                  <input type="text" id="inp-pengirim" name="pengirim" list="datalist-suppliers" x-model="$store.app.currentSTB.pengirim" @input="onSupplierInput()" placeholder="Ketik atau pilih supplier..." class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base uppercase text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow" />
+                  <datalist id="datalist-suppliers">
+                    <template x-for="sup in $store.app.suppliers" :key="sup.id">
+                      <option :value="sup.name"></option>
+                    </template>
+                  </datalist>
+                </div>
+
+                <div>
+                  <label for="inp-alamat" class="block text-xs font-medium text-stone-700 mb-1">Alamat pengirim</label>
+                  <textarea id="inp-alamat" name="alamatPengirim" rows="3" x-model="$store.app.currentSTB.alamatPengirim" placeholder="Alamat lengkap supplier..." class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow leading-relaxed"></textarea>
+                </div>
+
+                <div>
+                  <label for="inp-penerima" class="block text-xs font-medium text-stone-700 mb-1">Penerima barang <span class="text-red-600">*</span></label>
+                  <input type="text" id="inp-penerima" name="penerima" x-model="$store.app.currentSTB.penerima" @input="onPenerimaInput()" placeholder="KDKMP BANJARSARI WETAN" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base uppercase text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 2: Rincian Barang (SKU) -->
+            <div class="px-4 sm:px-6 py-5 border-t border-stone-950/10 space-y-3.5">
+              <div class="flex flex-wrap items-start sm:items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-semibold text-stone-950 tracking-tight">
+                    Rincian Barang
+                    <span class="text-stone-400 font-normal tabular-nums">(<span id="item-count-label" x-text="$store.app.currentSTB.items.length">1</span> SKU)</span>
+                  </h2>
+                  <p class="text-xs text-stone-500 mt-0.5">Ketik nama barang untuk isi otomatis spesifikasi &amp; satuan dari Master SKU.</p>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button type="button" id="btn-open-bulk-paste" @click="openBulkPaste()" class="cursor-pointer inline-flex items-center gap-1.5 py-1.5 pr-2.5 pl-2 rounded-md bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium ring-1 ring-inset ring-stone-950/15 transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">
+                    <svg class="w-3.5 h-3.5 text-stone-500" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+                    <span>Tempel Banyak SKU</span>
+                  </button>
+                  <button type="button" id="btn-open-apply-exp" @click="openExpModal(null)" class="cursor-pointer py-1.5 px-2.5 rounded-md bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium ring-1 ring-inset ring-stone-950/15 transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">
+                    Isi Exp Kosong
+                  </button>
+                </div>
+              </div>
+
+              <datalist id="datalist-skus">
+                <template x-for="sku in $store.app.skus" :key="sku.id">
+                  <option :value="sku.name" x-text="`${sku.spec} (${sku.unit})`"></option>
+                </template>
+              </datalist>
+
+              <!-- Hairline-divided Dense SKU Ledger (Keyed x-for preserves typing focus) -->
+              <div id="items-editor-list" class="rounded-lg ring-1 ring-stone-950/10 divide-y divide-stone-950/10 bg-white overflow-hidden">
+                <template x-for="(item, index) in $store.app.currentSTB.items" :key="item._uid">
+                  <div class="p-3 sm:px-3.5 sm:py-3 space-y-2.5 hover:bg-stone-50/70 transition-colors">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-medium text-stone-400 tabular-nums" x-text="`#${index + 1}`"></span>
+                      <div class="flex items-center gap-1">
+                        <button type="button" @click="moveItemRow(index, -1)" :disabled="index === 0" :aria-label="`Pindah baris ${index + 1} ke atas`" title="Pindah atas" class="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-md text-stone-500 hover:text-stone-900 hover:bg-stone-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">
+                          <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5"/></svg>
+                        </button>
+                        <button type="button" @click="moveItemRow(index, 1)" :disabled="index === $store.app.currentSTB.items.length - 1" :aria-label="`Pindah baris ${index + 1} ke bawah`" title="Pindah bawah" class="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-md text-stone-500 hover:text-stone-900 hover:bg-stone-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">
+                          <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                        </button>
+                        <button type="button" @click="duplicateItemRow(index)" :aria-label="`Duplikat baris ${index + 1}`" title="Duplikat baris" class="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-md text-stone-500 hover:text-brand-700 hover:bg-brand-50 transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">
+                          <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75"/></svg>
+                        </button>
+                        <button type="button" @click="removeItemRow(index)" :aria-label="`Hapus baris ${index + 1}`" title="Hapus baris" class="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-md text-stone-400 hover:text-red-600 hover:bg-red-50 transition-colors focus-visible:outline-2 focus-visible:outline-red-600">
+                          <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-12 gap-2">
+                      <div class="col-span-12 sm:col-span-7">
+                        <label :for="`item-nama-${item._uid}`" class="block text-[11px] font-medium text-stone-500 mb-1">Nama barang</label>
+                        <input :id="`item-nama-${item._uid}`" :name="`item-nama-${index}`" type="text" list="datalist-skus" x-model="item.nama" @input="onItemNameInput(index)" placeholder="Ketik nama SKU..." class="w-full rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base uppercase font-medium text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow" />
+                      </div>
+
+                      <div class="col-span-6 sm:col-span-5">
+                        <label :for="`item-spec-${item._uid}`" class="block text-[11px] font-medium text-stone-500 mb-1">Spesifikasi</label>
+                        <input :id="`item-spec-${item._uid}`" :name="`item-spec-${index}`" type="text" x-model="item.spesifikasi" placeholder="24 / CAR" class="w-full rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow" />
+                      </div>
+
+                      <div class="col-span-4 sm:col-span-2">
+                        <label :for="`item-qty-${item._uid}`" class="block text-[11px] font-medium text-stone-500 mb-1">Jumlah</label>
+                        <input :id="`item-qty-${item._uid}`" :name="`item-qty-${index}`" type="number" min="0" step="any" x-model="item.jumlah" class="w-full rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base text-center font-medium tabular-nums text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow" />
+                      </div>
+
+                      <div class="col-span-4 sm:col-span-2">
+                        <label :for="`item-unit-${item._uid}`" class="block text-[11px] font-medium text-stone-500 mb-1">Satuan</label>
+                        <input :id="`item-unit-${item._uid}`" :name="`item-unit-${index}`" type="text" x-model="item.satuan" @input="onItemUnitInput(index)" placeholder="CTN" class="w-full rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base text-center uppercase text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow" />
+                      </div>
+
+                      <div class="col-span-4 sm:col-span-3">
+                        <label :for="`item-cond-${item._uid}`" class="block text-[11px] font-medium text-stone-500 mb-1">Kondisi</label>
+                        <select :id="`item-cond-${item._uid}`" :name="`item-cond-${index}`" x-model="item.kondisi" class="w-full rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow cursor-pointer">
+                          <option value="Baik">Baik</option>
+                          <option value="Rusak">Rusak</option>
+                          <option value="Kurang">Kurang</option>
+                        </select>
+                      </div>
+
+                      <div class="col-span-12 sm:col-span-5">
+                        <label :for="`item-ket-${item._uid}`" class="block text-[11px] font-medium text-stone-500 mb-1">Keterangan (Exp Date)</label>
+                        <div class="flex items-center gap-1.5">
+                          <input :id="`item-ket-${item._uid}`" :name="`item-ket-${index}`" type="text" x-model="item.keterangan" placeholder="Exp April 2027" class="w-full rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow" />
+                          <button type="button" @click="openExpModal(index)" :aria-label="`Pilih bulan dan tahun expired baris ${index + 1}`" title="Pilih bulan &amp; tahun expired" class="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-md bg-white text-stone-600 ring-1 ring-inset ring-stone-950/15 hover:bg-stone-50 hover:text-stone-950 shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">
+                            <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+
+              <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <button type="button" id="btn-add-item" @click="addItemRow()" class="cursor-pointer w-full sm:w-auto inline-flex items-center justify-center gap-1.5 py-1.5 pr-3 pl-2.5 rounded-md bg-stone-100 hover:bg-stone-200/80 text-stone-900 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">
+                  <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                  <span>Tambah Baris Barang</span>
+                </button>
+                <label for="chk-auto-learn-sku" class="inline-flex items-center gap-2 text-xs text-stone-600 cursor-pointer select-none">
+                  <input type="checkbox" id="chk-auto-learn-sku" name="autoLearnSku" x-model="autoLearnSkus" class="w-4 h-4 rounded border-stone-300 text-brand-700 accent-brand-700 focus-visible:outline-2 focus-visible:outline-brand-700" />
+                  <span>Simpan SKU baru otomatis ke Master Data</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Section 3: Penandatangan -->
+            <div class="px-4 sm:px-6 py-5 border-t border-stone-950/10 space-y-3.5">
+              <h2 class="text-sm font-semibold text-stone-950 tracking-tight">Penandatangan</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label for="inp-dibuat-oleh" class="block text-xs font-medium text-stone-700 mb-1">Dibuat oleh (Nama staf)</label>
+                  <input type="text" id="inp-dibuat-oleh" name="dibuatOleh" x-model="$store.app.currentSTB.dibuatOleh" placeholder="Lenis Nur K." class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow" />
+                </div>
+                <div>
+                  <label for="inp-diterima-oleh" class="block text-xs font-medium text-stone-700 mb-1">Diterima oleh (Sopir / Pengirim)</label>
+                  <input type="text" id="inp-diterima-oleh" name="diterimaOleh" x-model="$store.app.currentSTB.diterimaOleh" placeholder="Kosongkan untuk garis tanda tangan" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT PANE: DOCUMENT DRAFTING DESK (LIVE A4 PREVIEW) -->
+          <div
+            id="preview-panel"
+            x-data="stbPreview"
+            :class="$store.ui.mobileView !== 'preview' && 'max-lg:hidden'"
+            class="stb-desk-surface lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] flex flex-col"
+          >
+            <div class="px-4 py-2.5 border-b border-stone-950/10 bg-stone-100/80 flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-medium text-stone-700">Live Preview</span>
+                <span id="preview-orientation-badge" x-text="$store.app.orientationLabel" class="text-[11px] font-medium px-2 py-0.5 rounded bg-white text-stone-600 ring-1 ring-inset ring-stone-950/10 tabular-nums">A4 Portrait</span>
+              </div>
+              <div class="inline-flex items-center rounded-md bg-white ring-1 ring-inset ring-stone-950/12 divide-x divide-stone-950/10 overflow-hidden" role="group" aria-label="Kontrol zoom preview">
+                <button type="button" id="btn-zoom-out" @click="adjustZoom(-0.1)" aria-label="Perkecil preview" title="Perkecil" class="cursor-pointer w-7 h-7 text-stone-700 hover:bg-stone-50 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">−</button>
+                <button type="button" id="zoom-label" @click="resetZoom()" x-text="zoomLabel" title="Pas layar" class="cursor-pointer px-2.5 h-7 text-stone-700 hover:bg-stone-50 text-[11px] font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">Auto</button>
+                <button type="button" id="btn-zoom-in" @click="adjustZoom(0.1)" aria-label="Perbesar preview" title="Perbesar" class="cursor-pointer w-7 h-7 text-stone-700 hover:bg-stone-50 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">+</button>
+              </div>
+            </div>
+
+            <div id="preview-viewport" x-ref="viewport" class="flex-1 overflow-auto p-4 sm:p-6">
+              <div id="preview-paper-wrapper" x-ref="wrapper" :style="paperStyle" class="stb-paper-wrapper mx-auto p-5">
+                <div id="live-stb-preview" x-html="$store.app.previewHTML"></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- =================================================================
+           TAB 2: RIWAYAT STB
+           ================================================================= -->
+      <section
+        id="tab-riwayat"
+        x-show="$store.ui.activeTab === 'riwayat'"
+        x-cloak
+        x-data="stbHistory"
+        class="max-w-[1360px] w-full mx-auto px-4 sm:px-6 py-6 space-y-5"
+      >
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-stone-950/10">
+          <div>
+            <h2 class="text-base font-semibold text-stone-950 tracking-tight">Arsip Riwayat STB</h2>
+            <p class="text-xs text-stone-500 mt-0.5">Dokumen tersimpan lokal di browser perangkat ini.</p>
+          </div>
+          <div class="relative w-full sm:w-72">
+            <label for="search-riwayat" class="sr-only">Cari riwayat STB</label>
+            <input type="text" id="search-riwayat" name="searchRiwayat" x-model="searchQuery" placeholder="Cari No DO, No PO, Supplier..." class="w-full rounded-md bg-white pl-8 pr-3 py-2 text-xs sm:text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700 transition-shadow" />
+            <svg class="w-4 h-4 text-stone-400 absolute left-2.5 top-2.5 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+          </div>
+        </div>
+
+        <div id="riwayat-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div
+            x-show="filteredHistory.length === 0"
+            x-text="emptyMessage"
+            class="col-span-full py-14 text-center text-stone-500 text-sm border border-dashed border-stone-950/15 rounded-lg bg-white"
+          ></div>
+
+          <template x-for="entry in filteredHistory" :key="entry.id">
+            <article class="bg-white rounded-lg ring-1 ring-stone-950/10 p-4 flex flex-col justify-between gap-3 hover:ring-stone-950/20 transition-shadow">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-brand-800 bg-brand-50 ring-1 ring-inset ring-brand-200 px-2 py-0.5 rounded tabular-nums" x-text="`DO: ${entry.noDO || '-'}`"></span>
+                  <span class="text-xs text-stone-500 tabular-nums" x-text="`${formatDate(entry.tanggal)}${entry.jam ? ' · ' + entry.jam : ''}`"></span>
+                </div>
+                <h3 class="text-sm font-semibold text-stone-950 pt-0.5 truncate" :title="entry.pengirim || 'Tanpa Supplier'" x-text="entry.pengirim || 'Tanpa Supplier'"></h3>
+                <p class="text-xs text-stone-500 tabular-nums">
+                  PO: <span x-text="entry.noPO || '-'"></span> ·
+                  <span class="text-stone-700 font-medium" x-text="`${(entry.items || []).length} SKU`"></span>
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5 pt-2.5 border-t border-stone-950/10 flex-wrap">
+                <button type="button" @click="openEntry(entry.id)" class="cursor-pointer flex-1 py-1.5 px-2.5 rounded-md bg-stone-100 hover:bg-stone-200/80 text-stone-900 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">Buka / Edit</button>
+                <button type="button" @click="reprintEntry(entry.id)" class="cursor-pointer px-2.5 py-1.5 rounded-md bg-white ring-1 ring-inset ring-stone-950/15 hover:bg-stone-50 text-stone-900 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">Cetak</button>
+                <button type="button" @click="duplicateEntry(entry.id)" class="cursor-pointer px-2.5 py-1.5 rounded-md text-stone-600 hover:text-stone-950 hover:bg-stone-100 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">Duplikat</button>
+                <button type="button" @click="requestDelete(entry.id)" class="cursor-pointer px-2.5 py-1.5 rounded-md text-stone-500 hover:text-red-700 hover:bg-red-50 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-red-600">Hapus</button>
+              </div>
+            </article>
+          </template>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           TAB 3: MASTER DATA
+           ================================================================= -->
+      <section
+        id="tab-master"
+        x-show="$store.ui.activeTab === 'master'"
+        x-cloak
+        x-data="masterData"
+        class="max-w-[1360px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6"
+      >
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-stone-950/10">
+          <div>
+            <h2 class="text-base font-semibold text-stone-950 tracking-tight">Master Data &amp; Backup Offline</h2>
+            <p class="text-xs text-stone-500 mt-0.5">Ekspor atau pulihkan Master SKU, Supplier, Riwayat, dan Pengaturan melalui file JSON.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" id="btn-export-backup" @click="exportBackup()" class="cursor-pointer inline-flex items-center gap-1.5 py-2 pr-3 pl-2.5 rounded-md bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium ring-1 ring-brand-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+              <svg class="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+              <span>Ekspor JSON</span>
+            </button>
+            <label for="inp-import-backup" class="cursor-pointer inline-flex items-center gap-1.5 py-2 pr-3 pl-2.5 rounded-md bg-white hover:bg-stone-50 text-stone-900 text-xs font-medium ring-1 ring-inset ring-stone-950/15 transition-colors">
+              <svg class="w-4 h-4 shrink-0 text-stone-500" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+              <span>Impor JSON</span>
+              <input type="file" id="inp-import-backup" name="importBackup" accept=".json,application/json" @change="importBackup($event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+          <!-- Master SKU Column -->
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-sm font-semibold text-stone-950">Master SKU <span class="text-stone-400 font-normal tabular-nums">(<span id="count-sku" x-text="$store.app.skus.length">0</span>)</span></h3>
+              <label for="search-sku" class="sr-only">Cari SKU</label>
+              <input type="text" id="search-sku" name="searchSku" x-model="skuSearch" placeholder="Cari SKU..." class="w-44 rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700" />
+            </div>
+
+            <form id="form-add-sku" @submit.prevent="addSku()" class="grid grid-cols-12 gap-2 p-3 rounded-lg bg-stone-100/70 ring-1 ring-inset ring-stone-950/10">
+              <input type="text" id="new-sku-name" name="newSkuName" x-model="newSku.name" required aria-label="Nama barang baru" placeholder="Nama barang (Uppercase)" class="col-span-12 sm:col-span-6 rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base uppercase text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700" />
+              <input type="text" id="new-sku-spec" name="newSkuSpec" x-model="newSku.spec" aria-label="Spesifikasi barang" placeholder="24 / CAR" class="col-span-6 sm:col-span-3 rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700" />
+              <input type="text" id="new-sku-unit" name="newSkuUnit" x-model="newSku.unit" aria-label="Satuan barang" placeholder="CTN" class="col-span-6 sm:col-span-3 rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base uppercase text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700" />
+              <button type="submit" class="cursor-pointer col-span-12 py-1.5 rounded-md bg-white hover:bg-stone-50 text-stone-900 ring-1 ring-inset ring-stone-950/15 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">+ Tambah SKU</button>
+            </form>
+
+            <div class="overflow-x-auto max-h-[26rem] bg-white rounded-lg ring-1 ring-stone-950/10 px-3.5">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="sticky top-0 bg-white border-b border-stone-950/10 text-stone-500">
+                  <tr>
+                    <th class="py-2.5 pr-3 font-medium whitespace-nowrap">Nama barang</th>
+                    <th class="py-2.5 px-2 font-medium whitespace-nowrap">Spesifikasi</th>
+                    <th class="py-2.5 px-2 font-medium whitespace-nowrap">Satuan</th>
+                    <th class="py-2.5 pl-2 font-medium text-right whitespace-nowrap"><span class="sr-only">Aksi</span></th>
+                  </tr>
+                </thead>
+                <tbody id="master-sku-tbody" class="divide-y divide-stone-950/10">
+                  <tr x-show="filteredSkus.length === 0">
+                    <td colspan="4" class="py-6 text-center text-stone-400">Tidak ada SKU ditemukan.</td>
+                  </tr>
+                  <template x-for="sku in filteredSkus" :key="sku.id">
+                    <tr class="hover:bg-stone-50/80 transition-colors">
+                      <td class="py-2.5 pr-3 font-medium text-stone-900" x-text="sku.name"></td>
+                      <td class="py-2.5 px-2 text-stone-600 whitespace-nowrap" x-text="sku.spec"></td>
+                      <td class="py-2.5 px-2 text-stone-600 whitespace-nowrap" x-text="sku.unit"></td>
+                      <td class="py-2.5 pl-2 text-right whitespace-nowrap">
+                        <button type="button" @click="deleteSku(sku.id)" class="cursor-pointer text-xs font-medium text-stone-500 hover:text-red-700 transition-colors focus-visible:outline-2 focus-visible:outline-red-600 rounded">Hapus</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Master Supplier Column -->
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-sm font-semibold text-stone-950">Master Supplier <span class="text-stone-400 font-normal tabular-nums">(<span id="count-supplier" x-text="$store.app.suppliers.length">0</span>)</span></h3>
+              <label for="search-supplier" class="sr-only">Cari supplier</label>
+              <input type="text" id="search-supplier" name="searchSupplier" x-model="supplierSearch" placeholder="Cari supplier..." class="w-44 rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700" />
+            </div>
+
+            <form id="form-add-supplier" @submit.prevent="addSupplier()" class="space-y-2 p-3 rounded-lg bg-stone-100/70 ring-1 ring-inset ring-stone-950/10">
+              <input type="text" id="new-sup-name" name="newSupName" x-model="newSupplier.name" required aria-label="Nama supplier baru" placeholder="Nama supplier (Contoh: PT INDOMARCO ADI PRIMA)" class="w-full rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base uppercase text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700" />
+              <textarea id="new-sup-address" name="newSupAddress" x-model="newSupplier.address" rows="2" aria-label="Alamat supplier baru" placeholder="Alamat lengkap supplier" class="w-full rounded-md bg-white px-2.5 py-1.5 text-xs max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700"></textarea>
+              <button type="submit" class="cursor-pointer w-full py-1.5 rounded-md bg-white hover:bg-stone-50 text-stone-900 ring-1 ring-inset ring-stone-950/15 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">+ Tambah Supplier</button>
+            </form>
+
+            <div class="overflow-x-auto max-h-[26rem] bg-white rounded-lg ring-1 ring-stone-950/10 px-3.5">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="sticky top-0 bg-white border-b border-stone-950/10 text-stone-500">
+                  <tr>
+                    <th class="py-2.5 pr-3 font-medium whitespace-nowrap">Supplier &amp; alamat</th>
+                    <th class="py-2.5 pl-2 font-medium text-right whitespace-nowrap w-16"><span class="sr-only">Aksi</span></th>
+                  </tr>
+                </thead>
+                <tbody id="master-supplier-tbody" class="divide-y divide-stone-950/10">
+                  <tr x-show="filteredSuppliers.length === 0">
+                    <td colspan="2" class="py-6 text-center text-stone-400">Tidak ada supplier ditemukan.</td>
+                  </tr>
+                  <template x-for="sup in filteredSuppliers" :key="sup.id">
+                    <tr class="hover:bg-stone-50/80 transition-colors">
+                      <td class="py-2.5 pr-3">
+                        <div class="font-medium text-stone-900" x-text="sup.name"></div>
+                        <div class="text-xs text-stone-500 whitespace-pre-line mt-0.5" x-text="sup.address"></div>
+                      </td>
+                      <td class="py-2.5 pl-2 text-right align-top whitespace-nowrap">
+                        <button type="button" @click="deleteSupplier(sup.id)" class="cursor-pointer text-xs font-medium text-stone-500 hover:text-red-700 transition-colors focus-visible:outline-2 focus-visible:outline-red-600 rounded">Hapus</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           TAB 4: PENGATURAN
+           ================================================================= -->
+      <section
+        id="tab-pengaturan"
+        x-show="$store.ui.activeTab === 'pengaturan'"
+        x-cloak
+        x-data="stbSettings"
+        class="max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6"
+      >
+        <div class="pb-4 border-b border-stone-950/10">
+          <h2 class="text-base font-semibold text-stone-950 tracking-tight">Pengaturan Default &amp; Cetak</h2>
+          <p class="text-xs text-stone-500 mt-0.5">Sesuaikan identitas penerima default, logo header resmi, dan orientasi kertas A4.</p>
+        </div>
+
+        <div class="bg-white rounded-lg ring-1 ring-stone-950/10 divide-y divide-stone-950/10">
+          <div class="p-5 space-y-4">
+            <div>
+              <label for="set-penerima" class="block text-xs font-medium text-stone-700 mb-1">Default penerima barang</label>
+              <input type="text" id="set-penerima" name="defaultPenerima" x-model="form.penerima" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base uppercase text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700" />
+            </div>
+
+            <div>
+              <label for="set-pembuat" class="block text-xs font-medium text-stone-700 mb-1">Default nama pembuat (Dibuat oleh)</label>
+              <input type="text" id="set-pembuat" name="defaultPembuat" x-model="form.pembuat" placeholder="Lenis Nur K." class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="set-orientation" class="block text-xs font-medium text-stone-700 mb-1">Orientasi kertas cetak (A4)</label>
+                <select id="set-orientation" name="orientation" x-model="form.orientation" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700 cursor-pointer">
+                  <option value="portrait">A4 Portrait (Rekomendasi)</option>
+                  <option value="landscape">A4 Landscape</option>
+                </select>
+              </div>
+              <div>
+                <label for="set-min-rows" class="block text-xs font-medium text-stone-700 mb-1">Minimal baris tabel</label>
+                <input type="number" id="set-min-rows" name="minRows" x-model.number="form.minRows" min="0" max="20" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700 tabular-nums" />
+                <p class="text-[11px] text-stone-500 mt-1">Isi 0 untuk mencetak baris yang terisi saja.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-5 space-y-2.5">
+            <span class="block text-xs font-medium text-stone-700">Logo header dokumen</span>
+            <div class="flex flex-wrap items-center gap-4">
+              <div id="settings-logo-preview" class="w-40 h-16 rounded-md bg-stone-50 ring-1 ring-inset ring-stone-950/10 flex items-center justify-center p-2 overflow-hidden">
+                <img :src="logoPreviewSrc" alt="Logo Header" class="max-h-full max-w-full object-contain" />
+              </div>
+              <div class="space-y-2">
+                <label for="inp-upload-logo" class="cursor-pointer inline-flex items-center px-3 py-1.5 rounded-md bg-white hover:bg-stone-50 text-stone-900 ring-1 ring-inset ring-stone-950/15 text-xs font-medium transition-colors">
+                  Upload Logo Custom (PNG/JPG)
+                  <input type="file" id="inp-upload-logo" name="customLogo" accept="image/png,image/jpeg,image/webp,image/gif" @change="handleLogoUpload($event)" class="hidden" />
+                </label>
+                <p class="text-[11px] text-stone-500">Maksimal 500 KB (PNG, JPG, WEBP, GIF).</p>
+                <button type="button" id="btn-reset-logo" @click="resetLogo()" class="cursor-pointer block text-xs font-medium text-stone-600 hover:text-red-700 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 rounded">Gunakan logo default Agrinas</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="px-5 py-3.5 bg-stone-50/70 flex justify-end rounded-b-lg">
+            <button type="button" id="btn-save-settings" @click="save()" class="cursor-pointer px-4 py-2 rounded-md bg-brand-700 hover:bg-brand-800 text-white text-xs sm:text-sm font-medium ring-1 ring-brand-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+              Simpan Pengaturan
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL: BULK PASTE SKU -->
+  <div
+    id="modal-bulk-paste"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="bulk-modal-title"
+    x-show="$store.ui.bulkPasteModal.open"
+    x-cloak
+    x-transition.opacity.duration.150ms
+    @click.self="$store.ui.closeBulkPaste()"
+    class="no-print fixed inset-0 z-50 bg-stone-950/45 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="bg-white rounded-xl ring-1 ring-stone-950/10 shadow-2xl max-w-xl w-full p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-stone-950/10">
+        <div>
+          <h3 id="bulk-modal-title" class="text-sm font-semibold text-stone-950">Tempel Banyak SKU Sekaligus</h3>
+          <p class="text-xs text-stone-500 mt-0.5">Salin langsung dari Excel, Google Sheets, atau WhatsApp.</p>
+        </div>
+        <button type="button" id="btn-close-bulk-paste" @click="$store.ui.closeBulkPaste()" aria-label="Tutup dialog" class="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">
+          <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="text-xs bg-stone-50 ring-1 ring-inset ring-stone-950/10 rounded-lg p-3 text-stone-600 space-y-1">
+        <p class="font-medium text-stone-800">Format per baris (pisahkan dengan Tab dari Excel atau tanda <code class="bg-stone-200/80 px-1 rounded">|</code>):</p>
+        <p class="font-mono text-[11px] text-stone-700">Nama Barang | Spesifikasi | Jumlah | Satuan | Keterangan</p>
+        <p class="font-mono text-[11px] text-stone-500">MINYAK GORENG BIMOLI 2L | 6 / CAR | 10 | CTN | Exp Februari 2027</p>
+      </div>
+      <label for="bulk-paste-input" class="sr-only">Daftar barang yang ditempel</label>
+      <textarea id="bulk-paste-input" name="bulkPaste" x-model="$store.ui.bulkPasteModal.text" rows="7" placeholder="Tempel daftar barang di sini..." class="w-full p-3 rounded-lg bg-white text-xs font-mono text-stone-950 ring-1 ring-inset ring-stone-950/15 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-700"></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="btn-cancel-bulk-paste" @click="$store.ui.closeBulkPaste()" class="cursor-pointer px-3 py-1.5 rounded-md bg-white hover:bg-stone-50 text-stone-700 ring-1 ring-inset ring-stone-950/15 text-xs font-medium transition-colors">Batal</button>
+        <button type="button" id="btn-submit-bulk-paste" @click="$store.app.submitBulkPaste()" class="cursor-pointer px-3 py-1.5 rounded-md bg-brand-700 hover:bg-brand-800 text-white ring-1 ring-brand-700 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">Tambahkan ke Daftar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EXP DATE HELPER -->
+  <div
+    id="modal-exp-helper"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="exp-modal-title"
+    x-show="$store.ui.expModal.open"
+    x-cloak
+    x-transition.opacity.duration.150ms
+    @click.self="$store.ui.closeExpModal()"
+    class="no-print fixed inset-0 z-50 bg-stone-950/45 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="bg-white rounded-xl ring-1 ring-stone-950/10 shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-stone-950/10">
+        <h3 id="exp-modal-title" x-text="$store.ui.expModalTitle" class="text-sm font-semibold text-stone-950">Pilih Bulan &amp; Tahun Expired</h3>
+        <button type="button" id="btn-close-exp-modal" @click="$store.ui.closeExpModal()" aria-label="Tutup dialog" class="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors focus-visible:outline-2 focus-visible:outline-brand-700">
+          <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="exp-month-select" class="block text-xs font-medium text-stone-700 mb-1">Bulan</label>
+          <select id="exp-month-select" name="expMonth" x-model="$store.ui.expModal.month" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700 cursor-pointer">
+            <option value="Januari">Januari</option>
+            <option value="Februari">Februari</option>
+            <option value="Maret">Maret</option>
+            <option value="April">April</option>
+            <option value="Mei">Mei</option>
+            <option value="Juni">Juni</option>
+            <option value="Juli">Juli</option>
+            <option value="Agustus">Agustus</option>
+            <option value="September">September</option>
+            <option value="Oktober">Oktober</option>
+            <option value="November">November</option>
+            <option value="Desember">Desember</option>
+          </select>
+        </div>
+        <div>
+          <label for="exp-year-input" class="block text-xs font-medium text-stone-700 mb-1">Tahun</label>
+          <input type="number" id="exp-year-input" name="expYear" x-model="$store.ui.expModal.year" min="2020" max="2100" class="w-full rounded-md bg-white px-3 py-2 text-sm max-sm:text-base text-stone-950 ring-1 ring-inset ring-stone-950/15 focus:outline-none focus:ring-2 focus:ring-brand-700 tabular-nums" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="btn-cancel-exp-modal" @click="$store.ui.closeExpModal()" class="cursor-pointer px-3 py-1.5 rounded-md bg-white hover:bg-stone-50 text-stone-700 ring-1 ring-inset ring-stone-950/15 text-xs font-medium transition-colors">Batal</button>
+        <button type="button" id="btn-apply-exp-modal" @click="$store.app.applyExpModal()" class="cursor-pointer px-3 py-1.5 rounded-md bg-brand-700 hover:bg-brand-800 text-white ring-1 ring-brand-700 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">Terapkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CUSTOM CONFIRMATION (100% declarative x-text, ZERO innerHTML) -->
+  <div
+    id="modal-confirm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirm-title"
+    x-show="$store.ui.confirmModal.open"
+    x-cloak
+    x-transition.opacity.duration.150ms
+    @click.self="$store.ui.closeConfirm()"
+    class="no-print fixed inset-0 z-50 bg-stone-950/45 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="bg-white rounded-xl ring-1 ring-stone-950/10 shadow-2xl max-w-md w-full p-5 space-y-4">
+      <h3 id="confirm-title" x-text="$store.ui.confirmModal.title" class="text-sm font-semibold text-stone-950">Konfirmasi</h3>
+      <div id="confirm-message" class="text-xs sm:text-sm text-stone-600 space-y-2">
+        <p x-show="$store.ui.confirmModal.intro" x-text="$store.ui.confirmModal.intro"></p>
+        <ul x-show="$store.ui.confirmModal.items.length > 0" class="list-disc pl-5 text-xs space-y-1 max-h-40 overflow-auto">
+          <template x-for="(item, idx) in $store.ui.confirmModal.items" :key="idx">
+            <li
+              :class="item.tone === 'error' ? 'text-red-700 font-medium' : (item.tone === 'warning' ? 'text-amber-800' : 'text-stone-600')"
+              x-text="item.text"
+            ></li>
+          </template>
+        </ul>
+        <p x-show="$store.ui.confirmModal.outro" x-text="$store.ui.confirmModal.outro" class="pt-1 font-medium text-stone-800"></p>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="confirm-cancel-btn" @click="$store.ui.closeConfirm()" class="cursor-pointer px-3 py-1.5 rounded-md bg-white hover:bg-stone-50 text-stone-700 ring-1 ring-inset ring-stone-950/15 text-xs font-medium transition-colors">Batal</button>
+        <button
+          type="button"
+          id="confirm-action-btn"
+          @click="$store.ui.acceptConfirm()"
+          :class="$store.ui.confirmModal.tone === 'danger' ? 'bg-red-600 hover:bg-red-700 ring-red-600 focus-visible:outline-red-600' : 'bg-brand-700 hover:bg-brand-800 ring-brand-700 focus-visible:outline-brand-700'"
+          x-text="$store.ui.confirmModal.actionLabel"
+          class="cursor-pointer px-3 py-1.5 rounded-md text-white ring-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+        >Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none" aria-live="polite">
+    <template x-for="toast in $store.ui.toasts" :key="toast.id">
+      <div
+        role="status"
+        x-transition
+        :class="{
+          'bg-stone-900 text-white ring-1 ring-stone-950/15': toast.type === 'success',
+          'bg-amber-950 text-amber-50 ring-1 ring-amber-900/20': toast.type === 'warning',
+          'bg-red-700 text-white ring-1 ring-red-800/20': toast.type === 'error'
+        }"
+        x-text="toast.message"
+        class="pointer-events-auto px-3.5 py-2 rounded-lg shadow-lg text-xs font-medium tracking-tight"
+      ></div>
+    </template>
+  </div>
+
+  <!-- APPLICATION ENTRY POINT (ES MODULE + VENDORED ALPINE.JS 3.17.6) -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

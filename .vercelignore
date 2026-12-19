@@ -1,0 +1,8 @@
+# Exclude tests, agent docs, and reference images from Vercel deployment
+tests/
+AGENTS.md
+CLAUDE.md
+package.json
+*.png
+.git/
+.gitignore
